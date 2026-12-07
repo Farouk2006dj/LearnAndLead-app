@@ -21,12 +21,13 @@ namespace LearnAndLeadBackend.Controllers
         private readonly IUserService _userService;
         private readonly IImageService _imageService;
 
-        public UsersController(IUserService userService)
+        public UsersController(IUserService userService,IImageService imageService)
         {
             _userService = userService;
+            _imageService = imageService;
         }
 
-        [AllowAnonymous]
+        [Authorize(Roles = "Admin")]
         [HttpPost(Name = "AddNewUser")]
         [ProducesResponseType(StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -46,7 +47,7 @@ namespace LearnAndLeadBackend.Controllers
         }
 
 
-        [AllowAnonymous]
+        [Authorize(Roles = "Admin")]
         [HttpGet(Name = "GetUsers")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
