@@ -1,0 +1,55 @@
+﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using LearnAndLeadBackend.BLL.DTOs.User;
+using Microsoft.AspNetCore.Authorization;
+using LearnAndLeadBackend.BLL.DTOs;
+using LearnAndLeadBackend.BLL.Services;
+using LearnAndLeadBackend.BLL.Extensions;
+
+
+namespace LearnAndLeadBackend.Controllers
+{
+    [Route("api/Authentication")]
+    [ApiController]
+    public class AuthController : ControllerBase
+    {
+
+        private readonly IAuthService _authService;
+        public AuthController(IAuthService authService)
+        {
+            _authService = authService;
+        }
+
+        [AllowAnonymous]
+        [HttpPost("Login", Name = "Login")]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+        public async Task<IActionResult> Login(LoginDto loginDto)
+        {
+            var result = await _authService.Login(loginDto);
+
+            return result.ToActionResult(this);
+        }
+
+
+        [AllowAnonymous]
+        [HttpPost("RegisterStudent", Name = "RegisterStudent")]
+        [ProducesResponseType(StatusCodes.Status201Created)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+        public async Task<IActionResult> RegisterStudent(RegisterStudentDto studentDto)
+        {
+            var result = await _authService.RegisterStudent(studentDto);
+
+            if (!result.Success)
+            {
+                return result.ToActionResult(this);
+            }
+            return CreatedAtRoute("GetUserById", new { ID = result?.Data?.UserId }, result?.Data);
+        }
+    }
+}
