@@ -19,6 +19,7 @@ namespace LearnAndLeadBackend.Controllers
     public class UsersController : ControllerBase
     {
         private readonly IUserService _userService;
+        private readonly IImageService _imageService;
 
         public UsersController(IUserService userService)
         {
@@ -157,11 +158,8 @@ namespace LearnAndLeadBackend.Controllers
 
 
             //this handles saving the image in the profiles folder
-            var root = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads");
-            var images = new ImageService(root);
-
             await using var stream = file.OpenReadStream();
-            var saved = await images.SaveAsync(stream, "profiles");
+            var saved = await _imageService.SaveAsync(stream, "profiles");
             if (!saved.Success)
                 return saved.ToActionResult(this);
 
@@ -175,17 +173,17 @@ namespace LearnAndLeadBackend.Controllers
             }
             catch
             {
-                images.Delete(saved.Data);
+                _imageService.Delete(saved.Data);
                 throw;
             }
 
             if (!updated.Success)
             {
-                images.Delete(saved.Data);
+                _imageService.Delete(saved.Data);
                 return updated.ToActionResult(this);
             }
 
-            images.Delete(updated.Data);
+            _imageService.Delete(updated.Data);
             return Ok(new { path = saved.Data });
         }
 
@@ -205,8 +203,7 @@ namespace LearnAndLeadBackend.Controllers
                 return NotFound(result.Error);
 
             // Step 2: only now delete the file (null if the user had no picture; Delete handles that)
-            var root = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads");
-            new ImageService(root).Delete(result.Data);
+            _imageService.Delete(result.Data);
 
             return NoContent();
         }
