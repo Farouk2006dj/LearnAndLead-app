@@ -14,9 +14,9 @@ namespace LearnAndLeadBackend.BLL.Services
 
         private readonly string _root;
 
-        public ImageService(string uploadsRoot)
+        public ImageService(IWebHostEnvironment env)
         {
-            _root = uploadsRoot;
+            _root = Path.Combine(env.WebRootPath, "Uploads");
         }
 
         public async Task<Result<string>> SaveAsync(Stream file, string category)
