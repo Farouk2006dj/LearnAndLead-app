@@ -11,6 +11,7 @@ using LearnAndLeadBackend.Data;
 using LearnAndLeadBackend.BLL.DTOs;
 using LearnAndLeadBackend.BLL.DTOs.User;
 using LearnAndLeadBackend.BLL.Helpers;
+using System.Security.Cryptography;
 
 namespace LearnAndLeadBackend.BLL.Services
 {
@@ -56,6 +57,11 @@ namespace LearnAndLeadBackend.BLL.Services
 
             return new JwtSecurityTokenHandler().WriteToken(token);
         }
+        public string GenerateRefreshToken()
+        => Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
+
+        public string HashToken(string token)
+            => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
 
         //the work factor is for slow hashing
