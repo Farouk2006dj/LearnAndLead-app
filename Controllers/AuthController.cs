@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using LearnAndLeadBackend.BLL.DTOs;
 using LearnAndLeadBackend.BLL.Services;
 using LearnAndLeadBackend.BLL.Extensions;
+using LearnAndLeadBackend.BLL.DTOs.Auth;
 
 
 namespace LearnAndLeadBackend.Controllers

@@ -1,6 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 
-namespace LearnAndLeadBackend.BLL.DTOs
+namespace LearnAndLeadBackend.BLL.DTOs.Auth
 {
     public class LoginDto
     {

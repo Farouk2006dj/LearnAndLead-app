@@ -12,6 +12,7 @@ using LearnAndLeadBackend.BLL.DTOs;
 using LearnAndLeadBackend.BLL.DTOs.User;
 using LearnAndLeadBackend.BLL.Helpers;
 using System.Security.Cryptography;
+using LearnAndLeadBackend.BLL.DTOs.Auth;
 
 namespace LearnAndLeadBackend.BLL.Services
 {
