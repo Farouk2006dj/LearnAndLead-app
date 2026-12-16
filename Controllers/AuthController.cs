@@ -52,5 +52,19 @@ namespace LearnAndLeadBackend.Controllers
             }
             return CreatedAtRoute("GetUserById", new { ID = result?.Data?.UserId }, result?.Data);
         }
+
+        [AllowAnonymous]
+        [HttpPost("Refresh", Name = "Refresh")]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+        public async Task<IActionResult> Refresh(RefreshRequest request)
+        {
+            var result = await _authService.Refresh(request);
+
+            return result.ToActionResult(this);
+        }
     }
 }

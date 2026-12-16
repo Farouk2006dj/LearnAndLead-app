@@ -20,6 +20,8 @@ namespace LearnAndLeadBackend.BLL.Services
     {
         public Task<Result<TokenResponse>> Login(DTOs.Auth.LoginRequest loginDto);
         public Task<Result<UserResponseDto>> RegisterStudent(RegisterStudentDto studentDto);
+        public Task<Result<TokenResponse>> Refresh(DTOs.Auth.RefreshRequest refreshRequest);
+
     }
 
 
@@ -93,7 +95,7 @@ namespace LearnAndLeadBackend.BLL.Services
                 FamilyId = Guid.NewGuid(),
                 CreatedAt = DateTime.UtcNow,
                 ExpiresAt = DateTime.UtcNow.AddDays(7)
-            }); ;
+            }); 
             await _dbContext.SaveChangesAsync();
 
 
@@ -115,8 +117,75 @@ namespace LearnAndLeadBackend.BLL.Services
 
             return await _userService.AddUser(userDto);
         }
-
         //Refresh
+        public async Task<Result<TokenResponse>> Refresh(DTOs.Auth.RefreshRequest refreshRequest)
+        {
+            var hash = HashToken(refreshRequest.RefreshToken);
+
+            var stored = await _dbContext.RefreshTokens.FirstOrDefaultAsync(t => t.TokenHash == hash);
+            if(stored is null)
+            {
+                return Result<TokenResponse>.Fail(new Error(ErrorType.Unauthorized, "Unauthorized access"));
+            }
+
+            // Reuse detected: this token was already revoked
+            if (stored.RevokedAt is not null)
+            {
+                var family = await _dbContext.RefreshTokens
+                    .Where(t => t.FamilyId == stored.FamilyId && t.RevokedAt == null)
+                    .ToListAsync();
+
+                foreach (var t in family)
+                    t.RevokedAt = DateTime.UtcNow;
+
+                await _dbContext.SaveChangesAsync();
+                return Result<TokenResponse>.Fail(new Error(ErrorType.Unauthorized, "Unauthorized access")); 
+            }
+
+            if (stored.ExpiresAt < DateTime.UtcNow)
+                return Result<TokenResponse>.Fail(new Error(ErrorType.Unauthorized, "Unauthorized access"));
+
+            //check whether the user does exist or is still active to get a new refresh token 
+            var user = await _dbContext.Users.AsNoTracking().FirstOrDefaultAsync(u => u.UserId == stored.UserId);
+
+            if (user is null)
+            {
+                stored.RevokedAt = DateTime.UtcNow;
+                await _dbContext.SaveChangesAsync();
+                return Result<TokenResponse>.Fail(new Error(ErrorType.Unauthorized, "Unauthorized access"));
+            }
+
+            if (!user.IsActive)
+            {
+                stored.RevokedAt = DateTime.UtcNow;
+                await _dbContext.SaveChangesAsync();
+                return Result<TokenResponse>.Fail(new Error(ErrorType.Forbidden, "this account is not active, contact admin"));
+            }
+
+            // Rotate: revoke the old token, issue a new one in the SAME family
+            stored.RevokedAt = DateTime.UtcNow;
+            var newRaw = GenerateRefreshToken();
+            var newHash = HashToken(newRaw);
+
+            //save refresh token hash in db
+            _dbContext.RefreshTokens.Add(new RefreshToken
+            {
+                UserId = stored.UserId,
+                TokenHash = newHash,
+                FamilyId =stored.FamilyId,
+                CreatedAt = DateTime.UtcNow,
+                ExpiresAt = DateTime.UtcNow.AddDays(7)
+            }); 
+            await _dbContext.SaveChangesAsync();
+
+
+            var accessToken = _generateJwtToken(user.UserId, user.Email, ((UserRole)user.Role).ToString());
+
+            return Result<TokenResponse>.Ok(new TokenResponse { AccessToken = accessToken, RefreshToken = newRaw });
+
+
+        }
+
         //logout
         //logout of all devices
     }
