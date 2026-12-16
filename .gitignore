@@ -486,3 +486,7 @@ $RECYCLE.BIN/
 
 /appsettings.Development.json
 /TextFile.txt
+
+wwwroot/Uploads/**
+!wwwroot/Uploads/**/
+!wwwroot/Uploads/**/.gitKeep
