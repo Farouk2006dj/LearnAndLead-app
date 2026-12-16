@@ -18,7 +18,7 @@ namespace LearnAndLeadBackend.BLL.Services
 {
     public interface IAuthService
     {
-        public Task<Result<string>> Login(LoginDto loginDto);
+        public Task<Result<TokenResponse>> Login(DTOs.Auth.LoginRequest loginDto);
         public Task<Result<UserResponseDto>> RegisterStudent(RegisterStudentDto studentDto);
     }
 
@@ -67,7 +67,7 @@ namespace LearnAndLeadBackend.BLL.Services
 
         //the work factor is for slow hashing
         private static readonly string DummyHash = BCrypt.Net.BCrypt.HashPassword(Guid.NewGuid().ToString("N"), workFactor: 11);
-        public async Task<Result<string>> Login(LoginDto loginDto)
+        public async Task<Result<TokenResponse>> Login(DTOs.Auth.LoginRequest loginDto)
         {
             var email = loginDto.Email.Trim().ToLowerInvariant();
             var user = await _dbContext.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Email == email);
@@ -77,13 +77,29 @@ namespace LearnAndLeadBackend.BLL.Services
             var isValid = BCrypt.Net.BCrypt.Verify(loginDto.Password, hash);
 
             if (user is null || !isValid)
-                return Result<string>.Fail(new Error(ErrorType.Unauthorized, "Wrong Credentials!"));
+                return Result<TokenResponse>.Fail(new Error(ErrorType.Unauthorized, "Wrong Credentials!"));
 
             if (!user.IsActive)
-                return Result<string>.Fail(new Error(ErrorType.Forbidden, "this account is not active, contact admin"));
+                return Result<TokenResponse>.Fail(new Error(ErrorType.Forbidden, "this account is not active, contact admin"));
+
+            var rawRefreshToken = GenerateRefreshToken();
+            var tokenHash = HashToken(rawRefreshToken);
 
 
-            return Result<string>.Ok(_generateJwtToken(user.UserId, user.Email, ((UserRole)user.Role).ToString()));
+            _dbContext.RefreshTokens.Add(new RefreshToken
+            {
+                UserId = user.UserId,
+                TokenHash = tokenHash,
+                FamilyId = Guid.NewGuid(),
+                CreatedAt = DateTime.UtcNow,
+                ExpiresAt = DateTime.UtcNow.AddDays(7)
+            }); ;
+            await _dbContext.SaveChangesAsync();
+
+
+            var accessToken = _generateJwtToken(user.UserId, user.Email, ((UserRole)user.Role).ToString());
+
+            return Result<TokenResponse>.Ok(new TokenResponse { AccessToken = accessToken, RefreshToken = rawRefreshToken });
         }
         public async Task<Result<UserResponseDto>> RegisterStudent(RegisterStudentDto studentDto)
         {
@@ -99,5 +115,9 @@ namespace LearnAndLeadBackend.BLL.Services
 
             return await _userService.AddUser(userDto);
         }
+
+        //Refresh
+        //logout
+        //logout of all devices
     }
 }
