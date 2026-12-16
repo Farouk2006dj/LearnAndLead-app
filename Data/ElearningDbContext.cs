@@ -26,6 +26,7 @@ public partial class ElearningDbContext : DbContext
     public virtual DbSet<Module> Modules { get; set; }
 
     public virtual DbSet<User> Users { get; set; }
+    public virtual DbSet<RefreshToken> RefreshTokens { get; set; }
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Category>(entity =>
@@ -183,6 +184,28 @@ public partial class ElearningDbContext : DbContext
                 .HasDefaultValueSql("(sysutcdatetime())");
             entity.Property(e => e.Role);
             entity.Property(e => e.ProfilePicturePath).HasMaxLength(300);
+        });
+
+        modelBuilder.Entity<RefreshToken>(entity =>
+        {
+            entity.HasKey(e => e.RefreshTokenId);
+
+            entity.Property(e => e.TokenHash)
+                .HasMaxLength(64)
+                .IsUnicode(false);
+
+            entity.Property(e => e.CreatedAt).HasColumnType("datetime2");
+            entity.Property(e => e.ExpiresAt).HasColumnType("datetime2");
+            entity.Property(e => e.RevokedAt).HasColumnType("datetime2");
+
+            entity.HasIndex(e => e.TokenHash, "IX_RefreshTokens_TokenHash").IsUnique();
+            entity.HasIndex(e => e.FamilyId, "IX_RefreshTokens_FamilyId");
+
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_RefreshTokens_Users");
         });
 
         OnModelCreatingPartial(modelBuilder);
