@@ -91,5 +91,21 @@ namespace LearnAndLeadBackend.Controllers
             await _authService.LogoutAll(userId);
             return NoContent();
         }
+
+        [Authorize]
+        [HttpGet("me")]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        public async Task<IActionResult> Me()
+        {
+            var claim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (!int.TryParse(claim, out var userId))
+                return Unauthorized();
+
+            var result = await _authService.GetCurrentUser(userId);
+
+            return result.ToActionResult(this);
+        }
     }
 }
