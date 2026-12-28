@@ -36,6 +36,7 @@ namespace LearnAndLeadBackend.BLL.Services
         {
             _dbContext = db;
             _config = config;
+            _userService = userService;
         }
         private string _generateJwtToken(int userId, string email, string role)
         {
