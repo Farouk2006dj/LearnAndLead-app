@@ -62,10 +62,10 @@ namespace LearnAndLeadBackend.BLL.Services
 
             return new JwtSecurityTokenHandler().WriteToken(token);
         }
-        public string GenerateRefreshToken()
+        private string GenerateRefreshToken()
         => Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
 
-        public string HashToken(string token)
+        private string HashToken(string token)
             => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
 
