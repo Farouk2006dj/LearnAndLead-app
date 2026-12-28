@@ -188,8 +188,7 @@ namespace LearnAndLeadBackend.BLL.Services
         }
         public async Task<Result> Logout(LogoutRequest request)
         {
-            var hash = Convert.ToHexString(
-        SHA256.HashData(Encoding.UTF8.GetBytes(request.RefreshToken)));
+            var hash = HashToken(request.RefreshToken);
 
             await _dbContext.RefreshTokens
                 .Where(t => t.TokenHash == hash && t.RevokedAt == null)
