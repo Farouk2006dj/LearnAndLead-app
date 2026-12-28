@@ -21,6 +21,8 @@ namespace LearnAndLeadBackend.BLL.Services
         public Task<Result<TokenResponse>> Login(DTOs.Auth.LoginRequest loginDto);
         public Task<Result<UserResponseDto>> RegisterStudent(RegisterStudentDto studentDto);
         public Task<Result<TokenResponse>> Refresh(DTOs.Auth.RefreshRequest refreshRequest);
+        public Task<Result> Logout(LogoutRequest request);
+        public Task<Result> LogoutAll(int userId);
 
     }
 
@@ -117,7 +119,6 @@ namespace LearnAndLeadBackend.BLL.Services
 
             return await _userService.AddUser(userDto);
         }
-        //Refresh
         public async Task<Result<TokenResponse>> Refresh(DTOs.Auth.RefreshRequest refreshRequest)
         {
             var hash = HashToken(refreshRequest.RefreshToken);
@@ -185,8 +186,24 @@ namespace LearnAndLeadBackend.BLL.Services
 
 
         }
+        public async Task<Result> Logout(LogoutRequest request)
+        {
+            var hash = Convert.ToHexString(
+        SHA256.HashData(Encoding.UTF8.GetBytes(request.RefreshToken)));
 
-        //logout
-        //logout of all devices
+            await _dbContext.RefreshTokens
+                .Where(t => t.TokenHash == hash && t.RevokedAt == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, DateTime.UtcNow));
+
+            return Result.Ok();
+        }
+        public async Task<Result> LogoutAll(int userId)
+        {
+            await _dbContext.RefreshTokens
+                .Where(t => t.UserId == userId && t.RevokedAt == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, DateTime.UtcNow));
+
+            return Result.Ok();
+        }
     }
 }

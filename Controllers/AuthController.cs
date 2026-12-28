@@ -6,6 +6,7 @@ using LearnAndLeadBackend.BLL.DTOs;
 using LearnAndLeadBackend.BLL.Services;
 using LearnAndLeadBackend.BLL.Extensions;
 using LearnAndLeadBackend.BLL.DTOs.Auth;
+using System.Security.Claims;
 
 
 namespace LearnAndLeadBackend.Controllers
@@ -65,6 +66,30 @@ namespace LearnAndLeadBackend.Controllers
             var result = await _authService.Refresh(request);
 
             return result.ToActionResult(this);
+        }
+
+        [AllowAnonymous]
+        [HttpPost("Logout")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        public async Task<IActionResult> Logout([FromBody] LogoutRequest request)
+        {
+            await _authService.Logout(request);
+            return NoContent();
+        }
+
+        [Authorize]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [HttpPost("LogoutAll")]
+        public async Task<IActionResult> LogoutAll()
+        {
+            var claim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (!int.TryParse(claim, out var userId))
+                return Unauthorized();
+
+            await _authService.LogoutAll(userId);
+            return NoContent();
         }
     }
 }
