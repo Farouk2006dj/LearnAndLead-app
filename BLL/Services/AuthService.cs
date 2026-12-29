@@ -23,11 +23,11 @@ namespace LearnAndLeadBackend.BLL.Services
 		public Task<Result> Logout(LogoutRequest request);
 		public Task<Result> LogoutAll(int userId);
         public Task<Result<UserResponseDto>> GetCurrentUser(int userId);
-
+        public Task<Result> ChangePassword(int userId,ChangePasswordRequest request);
     }
 
 
-	public class AuthService: IAuthService
+    public class AuthService: IAuthService
 	{
 		private readonly ElearningDbContext _dbContext;
 		private readonly IConfiguration _config;
@@ -45,6 +45,7 @@ namespace LearnAndLeadBackend.BLL.Services
 			new Claim(JwtRegisteredClaimNames.Sub, userId.ToString()),
 			new Claim(JwtRegisteredClaimNames.Email, email),
 			new Claim(ClaimTypes.Role, role)
+			
 		};
 			var key = _config["Jwt:Key"];
 			if (string.IsNullOrWhiteSpace(key))
@@ -205,7 +206,25 @@ namespace LearnAndLeadBackend.BLL.Services
 
 			return Result.Ok();
 		}
-        public Task<Result<UserResponseDto>> GetCurrentUser(int userId)
-                      => _userService.GetUserByID(userId);
+        public async Task<Result<UserResponseDto>> GetCurrentUser(int userId)
+                      => await _userService.GetUserByID(userId);
+		public async Task<Result> ChangePassword(int userId,ChangePasswordRequest request)
+		{
+            var user = await _dbContext.Users.FindAsync(userId);
+            if (user is null)
+                return Result.Fail(new Error(ErrorType.NotFound,"User not found"));
+
+            if (!BCrypt.Net.BCrypt.Verify(request.currentPassword, user.PasswordHash))
+                return Result.Fail(new Error(ErrorType.Validation, "Current password is incorrect"));
+
+            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.newPassword);
+			await _dbContext.SaveChangesAsync();
+			//loging out all devices after successful password change
+            await _dbContext.RefreshTokens
+                .Where(t => t.UserId == userId && t.RevokedAt == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, DateTime.UtcNow));
+
+            return Result.Ok();
+        }
     }
 }

@@ -107,5 +107,23 @@ namespace LearnAndLeadBackend.Controllers
 
             return result.ToActionResult(this);
         }
+
+
+        [Authorize]
+        [HttpPost("ChangePassword")]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> ChangePassword(ChangePasswordRequest request)
+        {
+            var claim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (!int.TryParse(claim, out var userId))
+                return Unauthorized();
+
+            var result = await _authService.ChangePassword(userId,request);
+
+            return result.ToActionResult(this);
+        }
     }
 }
