@@ -38,15 +38,16 @@ namespace LearnAndLeadBackend.BLL.Services
 			_config = config;
 			_userService = userService;
 		}
-		private string _generateJwtToken(int userId, string email, string role)
+		private string _generateJwtToken(int userId, string email, string role, Guid familyId)
 		{
 			var claims = new[]
 			{
 			new Claim(JwtRegisteredClaimNames.Sub, userId.ToString()),
 			new Claim(JwtRegisteredClaimNames.Email, email),
-			new Claim(ClaimTypes.Role, role)
-			
-		};
+			new Claim(ClaimTypes.Role, role),
+            new Claim("familyId", familyId.ToString())
+
+        };
 			var key = _config["Jwt:Key"];
 			if (string.IsNullOrWhiteSpace(key))
 				throw new InvalidOperationException("Jwt:Key is not configured.");
@@ -91,19 +92,20 @@ namespace LearnAndLeadBackend.BLL.Services
 			var rawRefreshToken = GenerateRefreshToken();
 			var tokenHash = HashToken(rawRefreshToken);
 
-
-			_dbContext.RefreshTokens.Add(new RefreshToken
+			//familyId is to identify the session
+			var refreshToken = new RefreshToken
 			{
 				UserId = user.UserId,
 				TokenHash = tokenHash,
 				FamilyId = Guid.NewGuid(),
 				CreatedAt = DateTime.UtcNow,
 				ExpiresAt = DateTime.UtcNow.AddDays(7)
-			}); 
+			};
+            _dbContext.RefreshTokens.Add(refreshToken); 
 			await _dbContext.SaveChangesAsync();
 
 
-			var accessToken = _generateJwtToken(user.UserId, user.Email, ((UserRole)user.Role).ToString());
+			var accessToken = _generateJwtToken(user.UserId, user.Email, ((UserRole)user.Role).ToString(),refreshToken.FamilyId);
 
 			return Result<TokenResponse>.Ok(new TokenResponse { AccessToken = accessToken, RefreshToken = rawRefreshToken });
 		}
@@ -219,6 +221,7 @@ namespace LearnAndLeadBackend.BLL.Services
 
             user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.newPassword);
 			await _dbContext.SaveChangesAsync();
+
 			//loging out all devices after successful password change
             await _dbContext.RefreshTokens
                 .Where(t => t.UserId == userId && t.RevokedAt == null)
