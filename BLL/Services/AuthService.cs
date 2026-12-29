@@ -105,7 +105,7 @@ namespace LearnAndLeadBackend.BLL.Services
 			await _dbContext.SaveChangesAsync();
 
 
-			var accessToken = _generateJwtToken(user.UserId, user.Email, ((UserRole)user.Role).ToString(),refreshToken.FamilyId);
+			var accessToken = _generateJwtToken(user.UserId, user.Email, ((UserRole)user.Role).ToString(), refreshToken.FamilyId);
 
 			return Result<TokenResponse>.Ok(new TokenResponse { AccessToken = accessToken, RefreshToken = rawRefreshToken });
 		}
@@ -172,19 +172,19 @@ namespace LearnAndLeadBackend.BLL.Services
 			var newRaw = GenerateRefreshToken();
 			var newHash = HashToken(newRaw);
 
-			//save refresh token hash in db
-			_dbContext.RefreshTokens.Add(new RefreshToken
+			var refreshToken = new RefreshToken
 			{
 				UserId = stored.UserId,
 				TokenHash = newHash,
-				FamilyId =stored.FamilyId,
+				FamilyId = stored.FamilyId,
 				CreatedAt = DateTime.UtcNow,
 				ExpiresAt = DateTime.UtcNow.AddDays(7)
-			}); 
+			};
+            _dbContext.RefreshTokens.Add(refreshToken); 
 			await _dbContext.SaveChangesAsync();
 
 
-			var accessToken = _generateJwtToken(user.UserId, user.Email, ((UserRole)user.Role).ToString());
+			var accessToken = _generateJwtToken(user.UserId, user.Email, ((UserRole)user.Role).ToString(), refreshToken.FamilyId);
 
 			return Result<TokenResponse>.Ok(new TokenResponse { AccessToken = accessToken, RefreshToken = newRaw });
 
