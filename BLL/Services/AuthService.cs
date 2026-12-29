@@ -22,6 +22,8 @@ namespace LearnAndLeadBackend.BLL.Services
 		public Task<Result<TokenResponse>> Refresh(DTOs.Auth.RefreshRequest refreshRequest);
 		public Task<Result> Logout(LogoutRequest request);
 		public Task<Result> LogoutAll(int userId);
+        public Task<Result> LogoutOtherDevices(int userId, Guid familyId);
+
         public Task<Result<UserResponseDto>> GetCurrentUser(int userId);
         public Task<Result> ChangePassword(int userId,ChangePasswordRequest request);
     }
@@ -70,10 +72,20 @@ namespace LearnAndLeadBackend.BLL.Services
 
 		private string HashToken(string token)
 			=> Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+        private async Task RevokeOtherSessionsAsync(int userId, Guid familyId)
+        {
+            var tokens = await _dbContext.RefreshTokens
+                .Where(t => t.UserId == userId
+                         && t.RevokedAt == null
+                         && t.FamilyId != familyId)
+                .ToListAsync();
 
+            foreach (var token in tokens)
+                token.RevokedAt = DateTime.UtcNow;
+        }
 
-		//the work factor is for slow hashing
-		private static readonly string DummyHash = BCrypt.Net.BCrypt.HashPassword(Guid.NewGuid().ToString("N"), workFactor: 11);
+        //the work factor is for slow hashing
+        private static readonly string DummyHash = BCrypt.Net.BCrypt.HashPassword(Guid.NewGuid().ToString("N"), workFactor: 11);
 		public async Task<Result<TokenResponse>> Login(DTOs.Auth.LoginRequest loginDto)
 		{
 			var email = loginDto.Email.Trim().ToLowerInvariant();
@@ -208,6 +220,14 @@ namespace LearnAndLeadBackend.BLL.Services
 
 			return Result.Ok();
 		}
+        public async Task<Result> LogoutOtherDevices(int userId, Guid familyId)
+        {
+            await RevokeOtherSessionsAsync(userId, familyId);
+            await _dbContext.SaveChangesAsync();
+            return Result.Ok();
+        }
+
+
         public async Task<Result<UserResponseDto>> GetCurrentUser(int userId)
                       => await _userService.GetUserByID(userId);
 		public async Task<Result> ChangePassword(int userId,ChangePasswordRequest request)

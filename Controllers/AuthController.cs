@@ -93,6 +93,22 @@ namespace LearnAndLeadBackend.Controllers
         }
 
         [Authorize]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [HttpPost("LogoutOtherDevices")]
+        public async Task<IActionResult> LogoutOtherDevices()
+        {
+            var claim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) ||
+        !Guid.TryParse(User.FindFirstValue("familyId"), out var familyId))
+                return Unauthorized();
+
+            await _authService.LogoutOtherDevices(userId, familyId);
+            return NoContent();
+        }
+
+        [Authorize]
         [HttpGet("me")]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status200OK)]
