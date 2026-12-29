@@ -25,16 +25,16 @@ namespace LearnAndLeadBackend.BLL.Services
         public Task<Result> LogoutOtherDevices(int userId, Guid familyId);
 
         public Task<Result<UserResponseDto>> GetCurrentUser(int userId);
-        public Task<Result> ChangePassword(int userId,ChangePasswordRequest request);
+        public Task<Result> ChangePassword(int userId, Guid familyId, ChangePasswordRequest request);
     }
 
 
-    public class AuthService: IAuthService
+	public class AuthService : IAuthService
 	{
 		private readonly ElearningDbContext _dbContext;
 		private readonly IConfiguration _config;
 		private readonly IUserService _userService;
-		public AuthService(ElearningDbContext db,IUserService userService, IConfiguration config)
+		public AuthService(ElearningDbContext db, IUserService userService, IConfiguration config)
 		{
 			_dbContext = db;
 			_config = config;
@@ -47,9 +47,9 @@ namespace LearnAndLeadBackend.BLL.Services
 			new Claim(JwtRegisteredClaimNames.Sub, userId.ToString()),
 			new Claim(JwtRegisteredClaimNames.Email, email),
 			new Claim(ClaimTypes.Role, role),
-            new Claim("familyId", familyId.ToString())
+			new Claim("familyId", familyId.ToString())
 
-        };
+		};
 			var key = _config["Jwt:Key"];
 			if (string.IsNullOrWhiteSpace(key))
 				throw new InvalidOperationException("Jwt:Key is not configured.");
@@ -72,20 +72,20 @@ namespace LearnAndLeadBackend.BLL.Services
 
 		private string HashToken(string token)
 			=> Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
-        private async Task RevokeOtherSessionsAsync(int userId, Guid familyId)
-        {
-            var tokens = await _dbContext.RefreshTokens
-                .Where(t => t.UserId == userId
-                         && t.RevokedAt == null
-                         && t.FamilyId != familyId)
-                .ToListAsync();
+		private async Task RevokeOtherSessionsAsync(int userId, Guid familyId)
+		{
+			var tokens = await _dbContext.RefreshTokens
+				.Where(t => t.UserId == userId
+						 && t.RevokedAt == null
+						 && t.FamilyId != familyId)
+				.ToListAsync();
 
-            foreach (var token in tokens)
-                token.RevokedAt = DateTime.UtcNow;
-        }
+			foreach (var token in tokens)
+				token.RevokedAt = DateTime.UtcNow;
+		}
 
-        //the work factor is for slow hashing
-        private static readonly string DummyHash = BCrypt.Net.BCrypt.HashPassword(Guid.NewGuid().ToString("N"), workFactor: 11);
+		//the work factor is for slow hashing
+		private static readonly string DummyHash = BCrypt.Net.BCrypt.HashPassword(Guid.NewGuid().ToString("N"), workFactor: 11);
 		public async Task<Result<TokenResponse>> Login(DTOs.Auth.LoginRequest loginDto)
 		{
 			var email = loginDto.Email.Trim().ToLowerInvariant();
@@ -113,7 +113,7 @@ namespace LearnAndLeadBackend.BLL.Services
 				CreatedAt = DateTime.UtcNow,
 				ExpiresAt = DateTime.UtcNow.AddDays(7)
 			};
-            _dbContext.RefreshTokens.Add(refreshToken); 
+			_dbContext.RefreshTokens.Add(refreshToken);
 			await _dbContext.SaveChangesAsync();
 
 
@@ -140,7 +140,7 @@ namespace LearnAndLeadBackend.BLL.Services
 			var hash = HashToken(refreshRequest.RefreshToken);
 
 			var stored = await _dbContext.RefreshTokens.FirstOrDefaultAsync(t => t.TokenHash == hash);
-			if(stored is null)
+			if (stored is null)
 			{
 				return Result<TokenResponse>.Fail(new Error(ErrorType.Unauthorized, "Unauthorized access"));
 			}
@@ -156,7 +156,7 @@ namespace LearnAndLeadBackend.BLL.Services
 					t.RevokedAt = DateTime.UtcNow;
 
 				await _dbContext.SaveChangesAsync();
-				return Result<TokenResponse>.Fail(new Error(ErrorType.Unauthorized, "Unauthorized access")); 
+				return Result<TokenResponse>.Fail(new Error(ErrorType.Unauthorized, "Unauthorized access"));
 			}
 
 			if (stored.ExpiresAt < DateTime.UtcNow)
@@ -192,7 +192,7 @@ namespace LearnAndLeadBackend.BLL.Services
 				CreatedAt = DateTime.UtcNow,
 				ExpiresAt = DateTime.UtcNow.AddDays(7)
 			};
-            _dbContext.RefreshTokens.Add(refreshToken); 
+			_dbContext.RefreshTokens.Add(refreshToken);
 			await _dbContext.SaveChangesAsync();
 
 
@@ -220,34 +220,33 @@ namespace LearnAndLeadBackend.BLL.Services
 
 			return Result.Ok();
 		}
-        public async Task<Result> LogoutOtherDevices(int userId, Guid familyId)
-        {
-            await RevokeOtherSessionsAsync(userId, familyId);
-            await _dbContext.SaveChangesAsync();
-            return Result.Ok();
-        }
-
-
-        public async Task<Result<UserResponseDto>> GetCurrentUser(int userId)
-                      => await _userService.GetUserByID(userId);
-		public async Task<Result> ChangePassword(int userId,ChangePasswordRequest request)
+		public async Task<Result> LogoutOtherDevices(int userId, Guid familyId)
 		{
-            var user = await _dbContext.Users.FindAsync(userId);
-            if (user is null)
-                return Result.Fail(new Error(ErrorType.NotFound,"User not found"));
+			await RevokeOtherSessionsAsync(userId, familyId);
+			await _dbContext.SaveChangesAsync();
+			return Result.Ok();
+		}
 
-            if (!BCrypt.Net.BCrypt.Verify(request.currentPassword, user.PasswordHash))
-                return Result.Fail(new Error(ErrorType.Validation, "Current password is incorrect"));
 
-            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.newPassword);
+		public async Task<Result<UserResponseDto>> GetCurrentUser(int userId)
+					  => await _userService.GetUserByID(userId);
+		public async Task<Result> ChangePassword(int userId, Guid familyId, ChangePasswordRequest request)
+		{
+			var user = await _dbContext.Users.FindAsync(userId);
+			if (user is null)
+				return Result.Fail(new Error(ErrorType.NotFound, "User not found"));
+
+			if (!BCrypt.Net.BCrypt.Verify(request.currentPassword, user.PasswordHash))
+				return Result.Fail(new Error(ErrorType.Validation, "Current password is incorrect"));
+
+			user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.newPassword);
+
+			//loging out all devices after successful password change, except the current session
+			await RevokeOtherSessionsAsync(userId, familyId);
+
 			await _dbContext.SaveChangesAsync();
 
-			//loging out all devices after successful password change
-            await _dbContext.RefreshTokens
-                .Where(t => t.UserId == userId && t.RevokedAt == null)
-                .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, DateTime.UtcNow));
-
-            return Result.Ok();
-        }
-    }
+			return Result.Ok();
+		}
+	}
 }

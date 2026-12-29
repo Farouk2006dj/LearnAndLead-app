@@ -134,10 +134,11 @@ namespace LearnAndLeadBackend.Controllers
         {
             var claim = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
-            if (!int.TryParse(claim, out var userId))
+            if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) ||
+        !Guid.TryParse(User.FindFirstValue("familyId"), out var familyId))
                 return Unauthorized();
 
-            var result = await _authService.ChangePassword(userId,request);
+            var result = await _authService.ChangePassword(userId,familyId,request);
 
             return result.ToActionResult(this);
         }
