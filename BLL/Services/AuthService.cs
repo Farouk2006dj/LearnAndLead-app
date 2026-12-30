@@ -97,8 +97,9 @@ namespace LearnAndLeadBackend.BLL.Services
 
 			if (user is null || !isValid)
 				return Result<TokenResponse>.Fail(new Error(ErrorType.Unauthorized, "Wrong Credentials!"));
-
-			if (!user.IsActive)
+			if (user.EmailConfirmedAt is null)
+                return Result<TokenResponse>.Fail(new Error(ErrorType.Forbidden, "Email not confirmed"));
+            if (!user.IsActive)
 				return Result<TokenResponse>.Fail(new Error(ErrorType.Forbidden, "this account is not active, contact admin"));
 
 			var rawRefreshToken = GenerateRefreshToken();
