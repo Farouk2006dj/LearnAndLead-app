@@ -25,6 +25,9 @@ public partial class User
 
     public string? RefreshToken { get; set; }
     public string? ProfilePicturePath { get; set; }
+    public DateTime? EmailConfirmedAt { get; set; }
+
+    public ICollection<UserToken> UserTokens { get; set; } = new List<UserToken>();
 
     public virtual ICollection<Course> Courses { get; set; } = new List<Course>();
 

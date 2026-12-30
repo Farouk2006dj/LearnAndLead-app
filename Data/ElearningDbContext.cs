@@ -27,6 +27,7 @@ public partial class ElearningDbContext : DbContext
 
     public virtual DbSet<User> Users { get; set; }
     public virtual DbSet<RefreshToken> RefreshTokens { get; set; }
+    public virtual DbSet<UserToken> UserTokens { get; set; }
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Category>(entity =>
@@ -206,6 +207,24 @@ public partial class ElearningDbContext : DbContext
                 .HasForeignKey(e => e.UserId)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("FK_RefreshTokens_Users");
+        });
+        modelBuilder.Entity<UserToken>(e =>
+        {
+            e.ToTable("UserTokens");
+            e.HasKey(t => t.Id);
+
+            e.Property(t => t.TokenHash)
+                .IsRequired()
+                .HasMaxLength(64)
+                .IsUnicode(false)
+                .IsFixedLength();
+
+            e.HasIndex(t => t.TokenHash).IsUnique();
+
+            e.HasOne(t => t.User)
+                .WithMany(u => u.UserTokens)
+                .HasForeignKey(t => t.UserId)
+                .OnDelete(DeleteBehavior.ClientSetNull);
         });
 
         OnModelCreatingPartial(modelBuilder);
