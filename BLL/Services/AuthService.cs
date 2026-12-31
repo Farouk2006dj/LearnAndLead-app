@@ -24,9 +24,9 @@ namespace LearnAndLeadBackend.BLL.Services
 		public Task<Result> Logout(LogoutRequest request);
 		public Task<Result> LogoutAll(int userId);
         public Task<Result> LogoutOtherDevices(int userId, Guid familyId);
-
         public Task<Result<UserResponseDto>> GetCurrentUser(int userId);
         public Task<Result> ChangePassword(int userId, Guid familyId, ChangePasswordRequest request);
+		public Task ResendVerification(ResendVerificationRequest request);
     }
 
 
@@ -164,6 +164,13 @@ namespace LearnAndLeadBackend.BLL.Services
 
 			return result;
 		}
+		public async Task ResendVerification(ResendVerificationRequest request)
+		{
+			var user=await _dbContext.Users.FirstOrDefaultAsync(u=>u.Email== request.Email);
+
+            if (user is not null && user.EmailConfirmedAt is null)
+                await SendVerificationEmail(user.UserId, user.Email);
+        }
 		public async Task<Result<TokenResponse>> Refresh(DTOs.Auth.RefreshRequest refreshRequest)
 		{
 			var hash = HashToken(refreshRequest.RefreshToken);

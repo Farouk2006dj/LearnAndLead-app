@@ -8,7 +8,6 @@ using LearnAndLeadBackend.BLL.Extensions;
 using LearnAndLeadBackend.BLL.DTOs.Auth;
 using System.Security.Claims;
 
-
 namespace LearnAndLeadBackend.Controllers
 {
     [Route("api/Authentication")]
@@ -53,6 +52,16 @@ namespace LearnAndLeadBackend.Controllers
             }
             return CreatedAtRoute("GetUserById", new { ID = result?.Data?.UserId }, result?.Data);
         }
+
+
+        [AllowAnonymous]
+        [HttpPost("resend-verification")]
+        public async Task<IActionResult> ResendVerification(ResendVerificationRequest request)
+        {
+            await _authService.ResendVerification(request);
+            return Ok("If the account needs confirmation, an email was sent.");
+        }
+
 
         [AllowAnonymous]
         [HttpPost("Refresh", Name = "Refresh")]
