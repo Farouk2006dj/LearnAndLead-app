@@ -151,5 +151,12 @@ namespace LearnAndLeadBackend.Controllers
 
             return result.ToActionResult(this);
         }
+
+        [HttpPost("confirm-email")]
+        public async Task<IActionResult> ConfirmEmail(ConfirmEmailRequest request)
+        {
+            var result = await _authService.ConfirmEmail(request);
+            return result.ToActionResult(this);
+        }
     }
 }

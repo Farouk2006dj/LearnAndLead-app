@@ -13,6 +13,7 @@ using LearnAndLeadBackend.BLL.Helpers;
 using System.Security.Cryptography;
 using LearnAndLeadBackend.BLL.DTOs.Auth;
 using System.Net.Mail;
+using NuGet.Common;
 
 namespace LearnAndLeadBackend.BLL.Services
 {
@@ -27,6 +28,7 @@ namespace LearnAndLeadBackend.BLL.Services
         public Task<Result<UserResponseDto>> GetCurrentUser(int userId);
         public Task<Result> ChangePassword(int userId, Guid familyId, ChangePasswordRequest request);
 		public Task ResendVerification(ResendVerificationRequest request);
+		public Task<Result> ConfirmEmail(ConfirmEmailRequest request);
     }
 
 
@@ -262,8 +264,6 @@ namespace LearnAndLeadBackend.BLL.Services
 			await _dbContext.SaveChangesAsync();
 			return Result.Ok();
 		}
-
-
 		public async Task<Result<UserResponseDto>> GetCurrentUser(int userId)
 					  => await _userService.GetUserByID(userId);
 		public async Task<Result> ChangePassword(int userId, Guid familyId, ChangePasswordRequest request)
@@ -284,5 +284,25 @@ namespace LearnAndLeadBackend.BLL.Services
 
 			return Result.Ok();
 		}
+		public async Task<Result> ConfirmEmail(ConfirmEmailRequest request)
+		{
+            var hash = HashToken(request.Token.Trim());  
+            var now = DateTime.UtcNow;
+
+            var stored = await _dbContext.UserTokens
+                .Include(t => t.User)
+                .FirstOrDefaultAsync(t => t.TokenHash == hash
+                                       && t.UsedAt == null
+                                       && t.ExpiresAt > now);
+
+            if (stored is null)
+                return Result.Fail(new Error(ErrorType.Validation,"Invalid or expired token."));
+
+            stored.UsedAt = now;
+            stored.User.EmailConfirmedAt = now;
+            await _dbContext.SaveChangesAsync();
+
+            return Result.Ok();
+        }
 	}
 }
