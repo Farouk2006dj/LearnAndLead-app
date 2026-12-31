@@ -11,6 +11,7 @@ namespace LearnAndLeadBackend.BLL.Extensions
             services.AddScoped<ICourseService, CourseService>();
             services.AddScoped<IImageService, ImageService>();
             services.AddScoped<IUserService, UserService>();
+            services.AddScoped<IEmailService, EmailService>();
             return services;
         }
     }

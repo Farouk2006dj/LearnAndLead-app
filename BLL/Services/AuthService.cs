@@ -34,11 +34,13 @@ namespace LearnAndLeadBackend.BLL.Services
 		private readonly ElearningDbContext _dbContext;
 		private readonly IConfiguration _config;
 		private readonly IUserService _userService;
-		public AuthService(ElearningDbContext db, IUserService userService, IConfiguration config)
+		private readonly IEmailService _emailService;
+		public AuthService(ElearningDbContext db, IUserService userService, IConfiguration config,IEmailService emailService)
 		{
 			_dbContext = db;
 			_config = config;
 			_userService = userService;
+			_emailService = emailService;
 		}
 		private string _generateJwtToken(int userId, string email, string role, Guid familyId)
 		{
