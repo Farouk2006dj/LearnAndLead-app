@@ -12,6 +12,7 @@ using LearnAndLeadBackend.BLL.DTOs.User;
 using LearnAndLeadBackend.BLL.Helpers;
 using System.Security.Cryptography;
 using LearnAndLeadBackend.BLL.DTOs.Auth;
+using System.Net.Mail;
 
 namespace LearnAndLeadBackend.BLL.Services
 {
@@ -85,6 +86,26 @@ namespace LearnAndLeadBackend.BLL.Services
 			foreach (var token in tokens)
 				token.RevokedAt = DateTime.UtcNow;
 		}
+		private async Task SendVerificationEmail(int userId,string email)
+		{
+			//disable old tokens
+            var old = await _dbContext.UserTokens.Where(t => t.UserId == userId && t.UsedAt == null).ToListAsync();
+            old.ForEach(t => t.UsedAt = DateTime.UtcNow);
+
+			//generate token and save its hash in db
+            var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            _dbContext.UserTokens.Add(new UserToken
+            {
+                UserId = userId,
+                TokenHash = HashToken(token),
+                ExpiresAt = DateTime.UtcNow.AddHours(24)
+            });
+            await _dbContext.SaveChangesAsync();
+
+            var body = $"<p>Your email confirmation token:</p><p><b>{token}</b></p>";
+            await _emailService.SendAsync(email, "Confirm your email", body);
+
+        }
 
 		//the work factor is for slow hashing
 		private static readonly string DummyHash = BCrypt.Net.BCrypt.HashPassword(Guid.NewGuid().ToString("N"), workFactor: 11);
@@ -136,7 +157,12 @@ namespace LearnAndLeadBackend.BLL.Services
 				Role = (int)UserRole.Student
 			};
 
-			return await _userService.AddUser(userDto);
+			var result=await _userService.AddUser(userDto);
+
+			if (result.Success)
+				await SendVerificationEmail(result.Data.UserId, result.Data.Email);
+
+			return result;
 		}
 		public async Task<Result<TokenResponse>> Refresh(DTOs.Auth.RefreshRequest refreshRequest)
 		{
